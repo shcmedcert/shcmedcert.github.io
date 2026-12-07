@@ -273,3 +273,11 @@ h1 { font-size: 22px; margin-bottom: 20px; }
 .history-bar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .history-bar .search-box { flex: 1; min-width: 220px; }
 .paper-select { padding: 8px 10px; border: 1px solid #cfd8e3; border-radius: 8px; font-size: 14px; background: #fff; }
+
+.brand-name { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name small { font-size: 11px; font-weight: 600; opacity: .8; letter-spacing: .2px; }
+.login-brand .brand-name { font-size: 22px; }
+.login-brand .brand-name small { font-size: 12px; opacity: .7; }
+.sidebar .brand { font-size: 15px; gap: 7px; padding-left: 4px; }
+.sidebar .brand-glyph, .sidebar .brand-logo { height: 30px; width: 30px; }
+.sidebar .brand-name small { font-size: 10px; white-space: nowrap; }

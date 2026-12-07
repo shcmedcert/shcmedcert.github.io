@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8" />
-<title>MedCert - Medical Certificate System</title>
+<title>Babak Super Health Center Medcert System</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="alternate icon" href="favicon.ico" />
@@ -13,9 +13,10 @@
 <body>
   <div class="app">
     <nav class="sidebar">
-      <div class="brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span>MedCert</span></div>
+      <div class="brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span class="brand-name"><small>Babak Super Health Center</small>Medcert System</span></div>
       <button class="nav-btn active" data-tab="new">New Certificate</button>
-      <button class="nav-btn" data-tab="history">History</button>
+      <button class="nav-btn" data-tab="history">Issued Certificates</button>
+      <button class="nav-btn" data-tab="cancellations">Cancellations</button>
       <button class="nav-btn" data-tab="patients">Patients</button>
       <button class="nav-btn" data-tab="verify">Verify</button>
       <button class="nav-btn" data-tab="settings">Settings</button>
@@ -147,7 +148,7 @@
 
       <!-- HISTORY -->
       <section id="tab-history" class="tab">
-        <h1>Certificate History</h1>
+        <h1>Issued Certificates</h1>
         <div class="history-bar">
           <input type="text" id="history-search" placeholder="Search by patient name..." class="search-box" />
           <label class="size-label">Print on
@@ -163,6 +164,28 @@
             <tr><th>Certificate No.</th><th>Patient</th><th>Age</th><th>Date Examined</th><th>Issued</th><th>Status</th><th>Actions</th></tr>
           </thead>
           <tbody id="history-body"></tbody>
+        </table>
+      </section>
+
+      <!-- CANCELLATIONS -->
+      <section id="tab-cancellations" class="tab">
+        <h1>Cancellations</h1>
+        <p class="hint">Cancel a certificate issued by mistake — its QR page will then show <strong>CANCELLED</strong> and any reprint is watermarked CANCELLED. A cancelled certificate can be reinstated here at any time.</p>
+        <div class="history-bar">
+          <input type="text" id="cancel-search" placeholder="Search by patient name or certificate no..." class="search-box" />
+          <label class="size-label">Show
+            <select id="cancel-filter">
+              <option value="all">All</option>
+              <option value="valid">Valid only</option>
+              <option value="cancelled">Cancelled only</option>
+            </select>
+          </label>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr><th>Certificate No.</th><th>Patient</th><th>Date Examined</th><th>Issued</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="cancel-body"></tbody>
         </table>
       </section>
 
@@ -190,7 +213,7 @@
 
         <div class="verify-signature-box">
           <h2>How employers can check a certificate</h2>
-          <p class="hint">Every printed certificate has a QR code. When an employer scans it with a phone, a live page opens and says <strong>GENUINE</strong> (or <strong>CANCELLED</strong>) with the patient name, dates and physician. If they call the center instead, search here by the patient's name and read the real record back. Use <strong>Cancel</strong> in History if a certificate was issued by mistake — its QR page will then show CANCELLED.</p>
+          <p class="hint">Every printed certificate has a QR code. When an employer scans it with a phone, a live page opens and says <strong>GENUINE</strong> (or <strong>CANCELLED</strong>) with the patient name, dates and physician. If they call the center instead, search here by the patient's name and read the real record back. Use the <strong>Cancellations</strong> tab if a certificate was issued by mistake — its QR page will then show CANCELLED.</p>
         </div>
       </section>
 
@@ -367,7 +390,7 @@
   <!-- LOGIN -->
   <div id="login-overlay" class="login-overlay" style="display:none">
     <form id="login-form" class="login-box">
-      <div class="login-brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span>MedCert</span></div>
+      <div class="login-brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span class="brand-name"><small>Babak Super Health Center</small>Medcert System</span></div>
       <p class="hint" id="login-note">Staff login</p>
       <label>E-mail</label>
       <input type="email" id="login-email" autocomplete="username" required />
