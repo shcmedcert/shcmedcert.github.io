@@ -97,6 +97,8 @@ function buildCertificateHtml(settings, cert) {
 
   const paper = window.PAPER_SIZES[s.paperSize] || window.PAPER_SIZES.letter;
   const v = paper.v;
+  // Space above the QR code (or above the footer when there is no QR): page height minus padding and the QR/footer area.
+  const flowHeight = (c.qrDataUrl ? paper.h - 248 : paper.h - 152);
   const logoImg = (src, size, n) => src
     ? `<img src="${src}" class="logo logo${n}" style="height:${size || 70}px" />`
     : '';
@@ -165,9 +167,13 @@ function buildCertificateHtml(settings, cert) {
   .inline-line { border-bottom: 1px solid #111; padding: 0 6px; font-weight: bold; }
   .blank-wide { display: inline-block; text-indent: 0; }
   .closing { margin-top: ${Math.round(30 * v)}px; text-indent: 48px; }
-  .signature-row { display: flex; justify-content: flex-end; margin-top: ${Math.round(40 * v)}px; }
-  .verification { position: absolute; left: 0; right: 0; bottom: 100px; text-align: center; font-size: 9px; line-height: 1.3; }
-  .qr-code { width: 80px; height: 80px; }
+  /* Everything above the QR lives in .flow. The doctor's block sits in .sign-zone, which
+     stretches from the end of the "Given this..." line down to the top of the QR code,
+     so the doctor's name is always exactly in the middle of that space. */
+  .flow { display: flex; flex-direction: column; min-height: ${flowHeight}px; }
+  .sign-zone { flex: 1 1 auto; min-height: 78px; display: flex; align-items: center; justify-content: flex-end; }
+  .verification { position: absolute; left: 0; right: 0; bottom: 100px; height: 106px; text-align: center; font-size: 9px; line-height: 1.3; }
+  .qr-code { display: block; margin: 0 auto; width: 80px; height: 80px; }
   .qr-caption { margin-top: 2px; }
   .signature { text-align: right; line-height: 1.2; }
   .sig-name { font-weight: bold; }
@@ -181,6 +187,7 @@ function buildCertificateHtml(settings, cert) {
 </head>
 <body>
   ${c.status === 'cancelled' ? '<div class="void-mark">CANCELLED</div>' : ''}
+  <div class="flow">
   <div class="header">
     ${logosHtml}
     <div class="org-block">
@@ -209,13 +216,14 @@ function buildCertificateHtml(settings, cert) {
     Given this ${dateIssued} at ${escapeHtml(s.closingVenue)}.
   </div>
 
-  <div class="signature-row">
+  <div class="sign-zone">
     <div class="signature">
       <div class="sig-name">${escapeHtml(physicianName)}</div>
       <div>${escapeHtml(physicianTitle)}</div>
       <div>License No. ${escapeHtml(physicianLicense)}</div>
       ${physicianPtr ? `<div>PTR No. ${escapeHtml(physicianPtr)}</div>` : ''}
     </div>
+  </div>
   </div>
 
   ${qrBlock}
