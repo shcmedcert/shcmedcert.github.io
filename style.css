@@ -15,7 +15,10 @@ body {
   flex-direction: column;
   padding: 20px 12px;
 }
-.brand { font-size: 18px; font-weight: 700; margin-bottom: 24px; padding-left: 8px; }
+.brand { font-size: 18px; font-weight: 700; margin-bottom: 24px; padding-left: 8px; display: flex; align-items: center; gap: 8px; }
+.brand-glyph { height: 36px; width: 36px; }
+.login-brand .brand-glyph { height: 52px; width: 52px; }
+.brand-logo { height: 36px; width: auto; max-width: 56px; object-fit: contain; border-radius: 4px; }
 .nav-btn {
   background: transparent;
   border: none;
@@ -241,7 +244,8 @@ h1 { font-size: 22px; margin-bottom: 20px; }
   background: #fff; border-radius: 14px; padding: 28px; width: 100%; max-width: 360px;
   display: flex; flex-direction: column; gap: 8px;
 }
-.login-brand { font-size: 22px; font-weight: 700; }
+.login-brand { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.login-brand .brand-logo { height: 52px; max-width: 80px; }
 .login-box label { font-size: 13px; color: #536074; margin-top: 6px; }
 .login-box input { padding: 10px; border: 1px solid #cfd8e3; border-radius: 8px; font-size: 15px; }
 .login-box .btn { margin-top: 14px; }

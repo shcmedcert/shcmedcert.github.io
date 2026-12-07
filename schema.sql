@@ -49,7 +49,7 @@ insert into settings (id, data) values (1, jsonb_build_object(
   'orgSubtitle', 'Province of Davao del Norte.',
   'officeLine', 'Office of the Super Health Center Babak',
   'cityProvince', 'Island Garden City of Samal, Davao del Norte',
-  'closingVenue', 'Babak Super Health Center of Island Garden City of Samal',
+  'closingVenue', 'Babak Super Health Center, Island Garden City of Samal',
   'footerAddress', 'Purok 6, Barangay Miranda, Babak District, Island Garden City of Samal, 8119, Davao del Norte Province, 0927-318-2432',
   'footerEmail', '',
   'footerTagline', '"Towards A Healthy IGACOS"',

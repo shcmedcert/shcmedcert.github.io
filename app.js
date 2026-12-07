@@ -537,6 +537,7 @@ document.getElementById('settings-form').addEventListener('submit', async (e) =>
   const saved = await guarded(() => window.api.saveSettings(collectSettingsDraft()));
   if (!saved) return;
   currentSettings = saved;
+  window.MedcertBrand.set(saved.logo1 || '');
   initPaperSelects();
   await showToast('Settings saved.');
   refreshCertPreview();
@@ -678,6 +679,7 @@ async function startApp() {
   started = true;
   await guarded(async () => {
     currentSettings = await window.api.getSettings();
+    window.MedcertBrand.set(currentSettings.logo1 || '');
     initPaperSelects();
     await loadPhysicians();
     await loadSettingsIntoForm();

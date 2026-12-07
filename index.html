@@ -4,12 +4,16 @@
 <meta charset="utf-8" />
 <title>MedCert - Medical Certificate System</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="alternate icon" href="favicon.ico" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="stylesheet" href="style.css" />
+<script src="brand.js"></script>
 </head>
 <body>
   <div class="app">
     <nav class="sidebar">
-      <div class="brand">🩺 MedCert</div>
+      <div class="brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span>MedCert</span></div>
       <button class="nav-btn active" data-tab="new">New Certificate</button>
       <button class="nav-btn" data-tab="history">History</button>
       <button class="nav-btn" data-tab="patients">Patients</button>
@@ -363,7 +367,7 @@
   <!-- LOGIN -->
   <div id="login-overlay" class="login-overlay" style="display:none">
     <form id="login-form" class="login-box">
-      <div class="login-brand">🩺 MedCert</div>
+      <div class="login-brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span>MedCert</span></div>
       <p class="hint" id="login-note">Staff login</p>
       <label>E-mail</label>
       <input type="email" id="login-email" autocomplete="username" required />
