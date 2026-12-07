@@ -52,14 +52,14 @@ function fieldBlock(label, lines, minLines, width) {
   </div>`;
 }
 
-// Remarks = Vital Signs line, Medications line(s), then the typed remarks.
+// Remarks block order: typed remarks, then Vital Signs, then Medications.
 function remarksLines(c) {
-  const out = [];
+  const out = typedLines(c.remarks);
   const vs = String(c.vitalSigns || '').replace(/\s+/g, ' ').trim();
   if (vs) out.push({ text: 'Vital Signs: ' + vs, indent: 0 });
   const meds = typedLines(c.medications).filter(l => l.text.trim());
   meds.forEach((l, i) => out.push(i === 0 ? { text: 'Medications: ' + l.text.trim(), indent: 0 } : { text: l.text.trim(), indent: 76 }));
-  return out.concat(typedLines(c.remarks));
+  return out;
 }
 
 // Inline underlined text that wraps naturally (used for the free-form
