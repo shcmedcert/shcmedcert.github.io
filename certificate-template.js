@@ -57,6 +57,18 @@ window.PAPER_SIZES = {
   long:   { w: 816, h: 1248, css: '8.5in 13in',  v: 1.6,  label: 'Long (8.5 × 13 in)' }
 };
 
+// 1 -> 1st, 2 -> 2nd, 3 -> 3rd, 4 -> 4th ... 11/12/13 -> th, 21 -> 21st, 29 -> 29th.
+// Anything that is not a plain number (e.g. "29th" typed by hand) is left as typed.
+function withOrdinal(day) {
+  const t = String(day == null ? '' : day).trim();
+  if (!/^\d{1,2}$/.test(t)) return t;
+  const n = parseInt(t, 10);
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return n + 'th';
+  const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th';
+  return n + suffix;
+}
+
 function buildCertificateHtml(settings, cert) {
   const s = settings || {};
   const c = cert || {};
@@ -68,7 +80,7 @@ function buildCertificateHtml(settings, cert) {
     : '';
   const logosHtml = logoImg(s.logo1, s.logo1Size, 1) + logoImg(s.logo2, s.logo2Size, 2) + logoImg(s.logo3, s.logo3Size, 3);
 
-  const dateIssued = `${underline(c.dateIssuedDay, 30)} day of ${underline(c.dateIssuedMonth, 110)}, ${underline(c.dateIssuedYear, 60)}`;
+  const dateIssued = `${underline(withOrdinal(c.dateIssuedDay), 36)} day of ${underline(c.dateIssuedMonth, 110)}, ${underline(c.dateIssuedYear, 60)}`;
 
   // Physician is now chosen per-certificate (multiple doctors supported),
   // so these come from the certificate record itself, not global settings.

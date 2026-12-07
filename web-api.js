@@ -15,7 +15,7 @@
     orgSubtitle: 'Province of Davao del Norte.',
     officeLine: 'Office of the Super Health Center Babak',
     cityProvince: 'Island Garden City of Samal, Davao del Norte',
-    closingVenue: 'Babak Super Health Center of Island Garden City of Samal',
+    closingVenue: 'Babak Super Health Center, Island Garden City of Samal',
     footerAddress: '', footerEmail: '', footerTagline: '"Towards A Healthy IGACOS"',
     controlPrefix: 'IGACOS-BABAK', qrEnabled: true, templateMode: 'builtin',
     paperSize: 'letter', logo3: null, logo3Size: 70
