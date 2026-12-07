@@ -74,11 +74,19 @@
             </div>
 
             <div class="field full">
-              <label>Diagnosis (printed as a paragraph)</label>
+              <label>Diagnosis (press Enter for a new line — each line prints on its own line)</label>
               <textarea id="f-diagnosis" rows="3"></textarea>
             </div>
             <div class="field full">
-              <label>Remarks (printed as a paragraph)</label>
+              <label>Vital Signs (added to the Remarks)</label>
+              <input type="text" id="f-vitals" placeholder="e.g. BP 120/80, PR 80, RR 18, Temp 36.5 °C" />
+            </div>
+            <div class="field full">
+              <label>Medications (added to the Remarks — Enter for a new line)</label>
+              <textarea id="f-medications" rows="2" placeholder="e.g. Paracetamol 500 mg tab every 6 hours as needed"></textarea>
+            </div>
+            <div class="field full">
+              <label>Remarks (press Enter for a new line — printed after the Vital Signs and Medications)</label>
               <textarea id="f-remarks" rows="3"></textarea>
             </div>
 

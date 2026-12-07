@@ -24,20 +24,42 @@ function countLines(text, width) {
   return lines;
 }
 
-// Renders a "Label:  <paragraph>" row: the text flows as a normal paragraph
-// (no bullets, line breaks become spaces) written on real ruled lines. There
-// are always at least `minLines` lines, even when only one word is typed.
-function fieldBlock(label, text, minLines, width) {
-  const paragraph = String(text || '').split('\n').map(l => l.trim()).filter(Boolean).join(' ');
-  const n = Math.max(minLines || 3, paragraph ? countLines(paragraph, width * 0.97) : 0);
+// Splits typed text into lines exactly as typed (every Enter = a new line).
+// Trailing blank lines are dropped; blank lines in the middle are kept.
+function typedLines(text, indent) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, ''));
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
+  return lines.map(t => ({ text: t, indent: indent || 0 }));
+}
+
+// Renders a "Label:" row followed by ruled lines. `lines` is a list of
+// { text, indent }: each entry starts on a NEW ruled line (a line that is
+// too long wraps onto the next ruled line). There are always at least
+// `minLines` lines, even when nothing or only one word is typed.
+function fieldBlock(label, lines, minLines, width) {
+  const used = lines.reduce((sum, l) => sum + (l.text ? countLines(l.text, (width - l.indent) * 0.97) : 1), 0);
+  const n = Math.max(minLines || 3, used);
+  const rows = lines.map(l =>
+    `<div class="field-line"${l.indent ? ` style="padding-left:${l.indent}px"` : ''}>${l.text ? escapeHtml(l.text) : '&nbsp;'}</div>`
+  ).join('');
   return `
   <div class="field-row">
     <span class="field-label">${escapeHtml(label)}</span>
     <div class="field-para" style="height:${n * 28}px">
       <div class="rules">${'<i></i>'.repeat(n)}</div>
-      <div class="field-text">${escapeHtml(paragraph)}</div>
+      <div class="field-text">${rows}</div>
     </div>
   </div>`;
+}
+
+// Remarks = Vital Signs line, Medications line(s), then the typed remarks.
+function remarksLines(c) {
+  const out = [];
+  const vs = String(c.vitalSigns || '').replace(/\s+/g, ' ').trim();
+  if (vs) out.push({ text: 'Vital Signs: ' + vs, indent: 0 });
+  const meds = typedLines(c.medications).filter(l => l.text.trim());
+  meds.forEach((l, i) => out.push(i === 0 ? { text: 'Medications: ' + l.text.trim(), indent: 0 } : { text: l.text.trim(), indent: 76 }));
+  return out.concat(typedLines(c.remarks));
 }
 
 // Inline underlined text that wraps naturally (used for the free-form
@@ -139,6 +161,7 @@ function buildCertificateHtml(settings, cert) {
   .rules { position: absolute; left: 0; right: 0; top: 0; }
   .rules i { display: block; height: 28px; border-bottom: 1px solid #111; }
   .field-text { position: relative; line-height: 28px; padding-left: 2px; }
+  .field-line { min-height: 28px; }
   .inline-line { border-bottom: 1px solid #111; padding: 0 6px; font-weight: bold; }
   .blank-wide { display: inline-block; text-indent: 0; }
   .closing { margin-top: ${Math.round(30 * v)}px; text-indent: 48px; }
@@ -174,9 +197,9 @@ function buildCertificateHtml(settings, cert) {
     age, a resident of ${addressHtml}${addressComma} was seen and examined by the undersigned on ${underline(c.dateExamined, 110)}.
   </div>
 
-  ${fieldBlock('Diagnosis:', c.diagnosis, 3, paper.w - 202)}
+  ${fieldBlock('Diagnosis:', typedLines(c.diagnosis), 3, paper.w - 202)}
 
-  ${fieldBlock('Remarks:', c.remarks, 3, paper.w - 202)}
+  ${fieldBlock('Remarks:', remarksLines(c), 3, paper.w - 202)}
 
   <div class="closing">
     This certification is being issued for whatever purpose this may serve ${escapeHtml(c.purposePronoun || 'her')} best.

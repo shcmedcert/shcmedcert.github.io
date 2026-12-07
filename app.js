@@ -96,8 +96,10 @@ function collectCertForm() {
     barangay: val('f-barangay'),
     district: val('f-district'),
     dateExamined: val('f-date-examined'),
-    diagnosis: val('f-diagnosis'),
-    remarks: val('f-remarks'),
+    diagnosis: document.getElementById('f-diagnosis').value,
+    vitalSigns: val('f-vitals'),
+    medications: document.getElementById('f-medications').value,
+    remarks: document.getElementById('f-remarks').value,
     dateIssuedDay: val('f-day'),
     dateIssuedMonth: val('f-month'),
     dateIssuedYear: val('f-year'),
@@ -213,6 +215,8 @@ function enterEditMode(cert) {
   setVal('f-district', cert.district);
   setVal('f-date-examined', cert.dateExamined);
   setVal('f-diagnosis', cert.diagnosis);
+  setVal('f-vitals', cert.vitalSigns);
+  setVal('f-medications', cert.medications);
   setVal('f-remarks', cert.remarks);
   setVal('f-day', cert.dateIssuedDay);
   setVal('f-month', cert.dateIssuedMonth);
@@ -548,6 +552,8 @@ const SAMPLE_CERT = {
   district: 'Babak',
   dateExamined: '09/29/2026',
   diagnosis: 'Normal P.E. Findings',
+  vitalSigns: 'BP 120/80, PR 80, RR 18, Temp 36.5 °C',
+  medications: '',
   remarks: 'For work purposes',
   dateIssuedDay: '29',
   dateIssuedMonth: 'September',
