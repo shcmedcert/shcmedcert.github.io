@@ -837,3 +837,12 @@ async function enterApp() {
   }
   await enterApp();
 })();
+
+// ---------- Version ----------
+document.querySelectorAll('.app-version').forEach(el => { el.textContent = window.MEDCERT_VERSION || ''; });
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.version-link')) return;
+  e.preventDefault();
+  showToast('Medcert System - what is new\n\n' + window.MEDCERT_CHANGELOG.map(r =>
+    'Version ' + r.v + '  (' + r.date + ')\n' + r.notes.map(n => '  - ' + n).join('\n')).join('\n\n'));
+});

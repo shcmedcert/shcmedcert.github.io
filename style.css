@@ -285,3 +285,12 @@ h1 { font-size: 22px; margin-bottom: 20px; }
 .log-title { margin: 28px 0 10px; font-size: 17px; }
 .reason-input { width: 100%; min-height: 70px; margin-top: 10px; padding: 8px; border: 1px solid #cfd8e3; border-radius: 8px; font: inherit; }
 .last-change { font-size: 12px; color: #536074; line-height: 1.4; }
+
+.credit { margin-top: 12px; font-size: 11px; line-height: 1.4; text-align: center; color: rgba(255,255,255,0.6); }
+.credit strong { color: rgba(255,255,255,0.9); font-weight: 600; }
+.credit-login { color: #7b8794; margin-top: 10px; }
+.credit-login strong { color: #14314f; }
+@media (max-width: 900px) { .sidebar-user .credit { display: none; } }
+.version-link { color: inherit; text-decoration: underline dotted; cursor: pointer; }
+.version-link:hover { color: #fff; }
+.modal-box { max-height: 88vh; overflow-y: auto; }
