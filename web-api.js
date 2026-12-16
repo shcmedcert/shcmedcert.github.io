@@ -173,8 +173,18 @@
     await upsertPatient(patientFromCert(c));
     return certOut(row);
   }
-  async function setCertificateStatus(id, status) {
-    return certOut(unwrap(await sb.from('certificates').update({ status }).eq('id', id).select().single()));
+  async function setCertificateStatus(id, status, reason) {
+    const row = certOut(unwrap(await sb.from('certificates').update({ status }).eq('id', id).select().single()));
+    // who / when / why is stamped by the database (certificate_log)
+    unwrap(await sb.from('certificate_log').insert({
+      certificate_id: id, action: status === 'cancelled' ? 'cancelled' : 'reinstated', reason: String(reason || '').trim()
+    }));
+    return row;
+  }
+  async function listCertificateLog() {
+    return unwrap(await sb.from('certificate_log').select('*').order('at', { ascending: false }).limit(2000)).map(r => ({
+      id: r.id, certificateId: r.certificate_id, action: r.action, reason: r.reason, by: r.by_email, at: r.at
+    }));
   }
   function patientFromCert(c) {
     return {
@@ -260,7 +270,7 @@
     getSettings, saveSettings, pickLogo,
     listPhysicians, upsertPhysician, deletePhysician,
     listPatients, searchPatients, upsertPatient, deletePatient,
-    listCertificates, addCertificate, updateCertificate, setCertificateStatus,
+    listCertificates, addCertificate, updateCertificate, setCertificateStatus, listCertificateLog,
     exportPdf, previewExportPdf, verifyLookup, previewHtml,
     verifyUrl
   };

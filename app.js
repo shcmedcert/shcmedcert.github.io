@@ -40,6 +40,28 @@ function showConfirm(message) {
   });
 }
 
+// Asks for a reason (required). Resolves to the text, or null if the person pressed Cancel.
+function askReason(message) {
+  return new Promise((resolve) => {
+    modalMessage.textContent = message;
+    modalActions.innerHTML = '';
+    const box = document.createElement('textarea');
+    box.className = 'reason-input';
+    box.placeholder = 'Reason (required)';
+    modalMessage.appendChild(box);
+    const back = document.createElement('button');
+    back.className = 'btn ghost'; back.textContent = 'Back';
+    back.onclick = () => { modalOverlay.style.display = 'none'; resolve(null); };
+    const ok = document.createElement('button');
+    ok.className = 'btn primary'; ok.textContent = 'Confirm'; ok.disabled = true;
+    box.addEventListener('input', () => { ok.disabled = !box.value.trim(); });
+    ok.onclick = () => { modalOverlay.style.display = 'none'; resolve(box.value.trim()); };
+    modalActions.appendChild(back); modalActions.appendChild(ok);
+    modalOverlay.style.display = 'flex';
+    box.focus();
+  });
+}
+
 function debounce(fn, ms) {
   let t;
   return (...args) => {
@@ -68,7 +90,7 @@ navBtns.forEach(btn => {
     tabs.forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-    if (btn.dataset.tab === 'history') loadHistory();
+    if (btn.dataset.tab === 'history' || btn.dataset.tab === 'cancellations') loadHistory();
     if (btn.dataset.tab === 'patients') loadPatients();
     if (btn.dataset.tab === 'settings') { loadSettingsIntoForm(); refreshSettingsPreview(); }
     if (btn.dataset.tab === 'new') refreshCertPreview();
@@ -226,6 +248,7 @@ function enterEditMode(cert) {
 
   document.getElementById('editing-banner').style.display = 'flex';
   document.getElementById('btn-save-cert').textContent = 'Update & Print';
+  document.getElementById('btn-save-only').textContent = 'Update';
   document.querySelector('[data-tab="new"]').click();
   refreshCertPreview();
 }
@@ -234,6 +257,7 @@ function exitEditMode() {
   editingCertId = null;
   document.getElementById('editing-banner').style.display = 'none';
   document.getElementById('btn-save-cert').textContent = 'Save & Print';
+  document.getElementById('btn-save-only').textContent = 'Save';
   document.getElementById('cert-form').reset();
   refreshCertPreview();
 }
@@ -241,31 +265,34 @@ function exitEditMode() {
 document.getElementById('btn-cancel-edit').addEventListener('click', exitEditMode);
 
 // ---------- New Certificate form ----------
-document.getElementById('cert-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+async function saveCertificate(andPrint) {
   const cert = collectCertForm();
   if (!cert.name) { await showToast('Patient name is required.'); return; }
 
-  const saveBtn = document.getElementById('btn-save-cert');
-  saveBtn.disabled = true;
+  const btns = [document.getElementById('btn-save-cert'), document.getElementById('btn-save-only')];
+  btns.forEach(b => b.disabled = true);
   try {
     const wasEditing = !!editingCertId;
     const saved = wasEditing
       ? await window.api.updateCertificate(editingCertId, cert)
       : await window.api.addCertificate(cert);
-    await window.api.exportPdf(saved.id);   // opens the print window
+    if (andPrint) await window.api.exportPdf(saved.id);   // opens the print window
     await showToast(
       (wasEditing ? 'Certificate updated.' : 'Certificate saved.') +
       '\n\nCertificate No. ' + (saved.controlNumber || '') +
-      '\n\nIn the print window, choose your printer — or "Save as PDF" to keep a PDF file. (If it did not open, allow pop-ups/printing for this site and use History > Save & Print.)'
+      (andPrint
+        ? '\n\nIn the print window, choose your printer — or "Save as PDF" to keep a PDF file. (If it did not open, allow pop-ups/printing for this site and use Issued Certificates > Save & Print.)'
+        : '\n\nNot printed. You can print it any time from Issued Certificates > Save & Print.')
     );
     exitEditMode();
   } catch (err) {
     await showToast('Could not save the certificate:\n\n' + (err && err.message ? err.message : err));
   } finally {
-    saveBtn.disabled = false;
+    btns.forEach(b => b.disabled = false);
   }
-});
+}
+document.getElementById('cert-form').addEventListener('submit', (e) => { e.preventDefault(); saveCertificate(true); });
+document.getElementById('btn-save-only').addEventListener('click', () => saveCertificate(false));
 
 document.getElementById('btn-preview').addEventListener('click', async () => {
   const cert = collectCertForm();
@@ -273,12 +300,40 @@ document.getElementById('btn-preview').addEventListener('click', async () => {
   await guarded(() => window.api.previewExportPdf(cert));
 });
 
+// ---------- Dates: type digits only, the slashes are added automatically (MM/DD/YYYY) ----------
+function maskDate(raw) {
+  const d = String(raw || '').replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return d.slice(0, 2) + '/' + d.slice(2);
+  return d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4);
+}
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.classList || !el.classList.contains('date-mask')) return;
+  if (e.inputType && e.inputType.startsWith('delete')) {
+    // allow backspacing over a slash
+    const v = el.value.replace(/\/$/, '');
+    el.value = maskDate(v);
+  } else {
+    el.value = maskDate(el.value);
+  }
+}, true); // capture phase: mask first, so the live preview sees the slashes
+
 // ---------- History ----------
 let historyCache = [];
 
+let logCache = [];
 async function loadHistory() {
   historyCache = await window.api.listCertificates();
+  try { logCache = await window.api.listCertificateLog(); } catch (e) { logCache = []; }
   renderHistory(historyCache);
+  renderCancellations();
+}
+function fmtWhen(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${h}:${p(d.getMinutes())} ${ap}`;
 }
 
 function renderHistory(list) {
@@ -296,11 +351,68 @@ function renderHistory(list) {
       <td>
         <button class="btn secondary" data-action="edit" data-id="${c.id}">Edit</button>
         <button class="btn secondary" data-action="reprint" data-id="${c.id}">Save &amp; Print</button>
-        <button class="btn ghost" data-action="${cancelled ? 'reinstate' : 'cancel'}" data-id="${c.id}">${cancelled ? 'Reinstate' : 'Cancel'}</button>
       </td>
     </tr>`;
   }).join('') || '<tr><td colspan="7">No certificates yet.</td></tr>';
 }
+
+// ---------- Cancellations ----------
+function renderCancellations() {
+  const q = document.getElementById('cancel-search').value.toLowerCase();
+  const f = document.getElementById('cancel-filter').value;
+  const list = historyCache.filter(c =>
+    (f === 'all' || (f === 'cancelled') === (c.status === 'cancelled')) &&
+    ((c.name || '').toLowerCase().includes(q) || (c.controlNumber || '').toLowerCase().includes(q)));
+  document.getElementById('cancel-body').innerHTML = list.map(c => {
+    const cancelled = c.status === 'cancelled';
+    return `
+    <tr${cancelled ? ' class="row-cancelled"' : ''}>
+      <td>${escapeHtml(c.controlNumber)}</td>
+      <td>${escapeHtml(c.name)}</td>
+      <td>${escapeHtml(c.dateExamined)}</td>
+      <td>${escapeHtml([c.dateIssuedDay, c.dateIssuedMonth, c.dateIssuedYear].filter(Boolean).join(' '))}</td>
+      <td>${cancelled ? '<span class="badge bad">Cancelled</span>' : '<span class="badge good">Valid</span>'}</td>
+      <td><button class="btn ghost" data-action="${cancelled ? 'reinstate' : 'cancel'}" data-id="${c.id}">${cancelled ? 'Reinstate' : 'Cancel certificate'}</button></td>
+      <td class="last-change">${lastChangeHtml(c.id)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7">No certificates found.</td></tr>';
+
+  const byId = Object.fromEntries(historyCache.map(c => [c.id, c]));
+  document.getElementById('log-body').innerHTML = logCache.map(r => {
+    const c = byId[r.certificateId] || {};
+    return `<tr>
+      <td>${escapeHtml(fmtWhen(r.at))}</td>
+      <td>${escapeHtml(c.controlNumber || '')}</td>
+      <td>${escapeHtml(c.name || '')}</td>
+      <td>${r.action === 'cancelled' ? '<span class="badge bad">Cancelled</span>' : '<span class="badge good">Reinstated</span>'}</td>
+      <td>${escapeHtml(r.by)}</td>
+      <td>${escapeHtml(r.reason)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6">No cancellations or reinstatements yet.</td></tr>';
+}
+function lastChangeHtml(certId) {
+  const r = logCache.find(x => x.certificateId === certId);   // newest first
+  if (!r) return '<span style="color:#9aa7b5">—</span>';
+  return `${r.action === 'cancelled' ? 'Cancelled' : 'Reinstated'} by ${escapeHtml(r.by)}<br>${escapeHtml(fmtWhen(r.at))}<br><em>${escapeHtml(r.reason)}</em>`;
+}
+
+document.getElementById('cancel-search').addEventListener('input', renderCancellations);
+document.getElementById('cancel-filter').addEventListener('change', renderCancellations);
+document.getElementById('cancel-body').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.action === 'cancel') {
+    const reason = await askReason('Cancel this certificate? Its QR page will show CANCELLED and any reprint is watermarked CANCELLED. You can reinstate it later.\n\nWhy is it being cancelled?');
+    if (!reason) return;
+    await guarded(() => window.api.setCertificateStatus(id, 'cancelled', reason));
+  } else if (btn.dataset.action === 'reinstate') {
+    const reason = await askReason('Reinstate this certificate? Its QR page will show GENUINE again.\n\nWhy is it being reinstated?');
+    if (!reason) return;
+    await guarded(() => window.api.setCertificateStatus(id, 'valid', reason));
+  } else return;
+  await loadHistory();
+});
 
 document.getElementById('history-body').addEventListener('click', async (e) => {
   const btn = e.target.closest('button');
@@ -311,14 +423,6 @@ document.getElementById('history-body').addEventListener('click', async (e) => {
     if (cert) enterEditMode(cert);
   } else if (btn.dataset.action === 'reprint') {
     await guarded(() => window.api.exportPdf(id));
-  } else if (btn.dataset.action === 'cancel') {
-    if (await showConfirm('Cancel this certificate? Its QR page will show CANCELLED and any reprint is watermarked CANCELLED. You can reinstate it later.')) {
-      await guarded(() => window.api.setCertificateStatus(id, 'cancelled'));
-      loadHistory();
-    }
-  } else if (btn.dataset.action === 'reinstate') {
-    await guarded(() => window.api.setCertificateStatus(id, 'valid'));
-    loadHistory();
   }
 });
 
@@ -361,8 +465,8 @@ document.getElementById('patients-body').addEventListener('click', async (e) => 
         if (certs.length && await showConfirm(
           name + ' still has ' + certs.length + ' valid certificate(s):\n' +
           certs.map(c => '• ' + c.controlNumber).join('\n') +
-          '\n\nCancel them too? Their QR codes will then show CANCELLED. (You can reinstate them later in History.)')) {
-          for (const c of certs) await window.api.setCertificateStatus(c.id, 'cancelled');
+          '\n\nCancel them too? Their QR codes will then show CANCELLED. (You can reinstate them later in the Cancellations tab.)')) {
+          for (const c of certs) await window.api.setCertificateStatus(c.id, 'cancelled', 'Patient record deleted');
         }
       });
       loadPatients();

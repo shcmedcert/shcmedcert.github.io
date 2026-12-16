@@ -281,3 +281,7 @@ h1 { font-size: 22px; margin-bottom: 20px; }
 .sidebar .brand { font-size: 15px; gap: 7px; padding-left: 4px; }
 .sidebar .brand-glyph, .sidebar .brand-logo { height: 30px; width: 30px; }
 .sidebar .brand-name small { font-size: 10px; white-space: nowrap; }
+
+.log-title { margin: 28px 0 10px; font-size: 17px; }
+.reason-input { width: 100%; min-height: 70px; margin-top: 10px; padding: 8px; border: 1px solid #cfd8e3; border-radius: 8px; font: inherit; }
+.last-change { font-size: 12px; color: #536074; line-height: 1.4; }

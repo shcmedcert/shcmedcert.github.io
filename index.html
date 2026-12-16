@@ -75,7 +75,7 @@
             </div>
             <div class="field">
               <label>Date Examined</label>
-              <input type="text" id="f-date-examined" placeholder="e.g. 09/29/2026" />
+              <input type="text" id="f-date-examined" class="date-mask" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" autocomplete="off" />
             </div>
 
             <div class="field full">
@@ -132,6 +132,7 @@
 
             <div class="actions full">
               <button type="button" id="btn-preview" class="btn secondary">Print preview (no save)</button>
+              <button type="button" class="btn secondary" id="btn-save-only">Save</button>
               <button type="submit" class="btn primary" id="btn-save-cert">Save &amp; Print</button>
               <button type="reset" class="btn ghost">Clear</button>
             </div>
@@ -183,9 +184,14 @@
         </div>
         <table class="data-table">
           <thead>
-            <tr><th>Certificate No.</th><th>Patient</th><th>Date Examined</th><th>Issued</th><th>Status</th><th>Action</th></tr>
+            <tr><th>Certificate No.</th><th>Patient</th><th>Date Examined</th><th>Issued</th><th>Status</th><th>Action</th><th>Last change (who / when / why)</th></tr>
           </thead>
           <tbody id="cancel-body"></tbody>
+        </table>
+        <h2 class="log-title">Cancellation log</h2>
+        <table class="data-table">
+          <thead><tr><th>When</th><th>Certificate No.</th><th>Patient</th><th>Action</th><th>By</th><th>Reason</th></tr></thead>
+          <tbody id="log-body"></tbody>
         </table>
       </section>
 
