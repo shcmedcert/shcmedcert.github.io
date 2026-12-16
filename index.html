@@ -15,6 +15,7 @@
   <div class="app">
     <nav class="sidebar">
       <div class="brand"><img class="brand-logo" alt="" hidden /><img class="brand-glyph" src="favicon.svg" alt="" /><span class="brand-name"><small>Babak Super Health Center</small>Medcert System</span></div>
+      <button class="nav-btn" data-tab="dashboard">Dashboard</button>
       <button class="nav-btn active" data-tab="new">New Certificate</button>
       <button class="nav-btn" data-tab="history">Issued Certificates</button>
       <button class="nav-btn" data-tab="cancellations">Cancellations</button>
@@ -31,6 +32,39 @@
     </nav>
 
     <main class="content">
+      <!-- DASHBOARD -->
+      <section id="tab-dashboard" class="tab">
+        <div class="tab-title-row"><h1>Dashboard</h1></div>
+        <p class="hint">Overview of issued medical certificates. Cancelled certificates are counted separately.</p>
+        <div class="dash-bar">
+          <button type="button" class="chip on" data-range="today">Today</button>
+          <button type="button" class="chip" data-range="week">This week</button>
+          <button type="button" class="chip" data-range="month">This month</button>
+          <button type="button" class="chip" data-range="year">This year</button>
+          <span class="chip-custom">
+            <input type="text" id="dash-from" class="date-mask" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" />
+            to
+            <input type="text" id="dash-to" class="date-mask" inputmode="numeric" maxlength="10" placeholder="MM/DD/YYYY" />
+            <button type="button" class="btn secondary" id="dash-apply">Apply</button>
+          </span>
+          <span class="dash-actions">
+            <button type="button" class="btn secondary" id="dash-csv">Download Excel / CSV</button>
+            <button type="button" class="btn secondary" id="dash-print">Print summary</button>
+          </span>
+        </div>
+        <div id="dash-range-label" class="dash-range-label"></div>
+        <div class="kpis" id="dash-kpis"></div>
+        <div class="dash-grid">
+          <div class="dash-card"><h3>Certificates per day &ndash; last 30 days</h3><div id="dash-trend"></div></div>
+          <div class="dash-card"><h3>By physician</h3><div id="dash-phys"></div><h3 class="dash-sub">Per month &ndash; <span id="dash-year"></span></h3><div id="dash-months"></div></div>
+        </div>
+        <div class="dash-grid3">
+          <div class="dash-card"><h3>Top barangays</h3><div id="dash-brgy"></div><h3 class="dash-sub">Age groups</h3><div id="dash-age"></div></div>
+          <div class="dash-card"><h3>Latest cancellations</h3><div id="dash-cancels"></div></div>
+          <div class="dash-card"><h3>Needs attention</h3><div id="dash-attn"></div></div>
+        </div>
+      </section>
+
       <!-- NEW CERTIFICATE -->
       <section id="tab-new" class="tab active">
         <div class="tab-title-row">

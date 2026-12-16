@@ -90,6 +90,7 @@ navBtns.forEach(btn => {
     tabs.forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'dashboard') loadDashboard();
     if (btn.dataset.tab === 'history' || btn.dataset.tab === 'cancellations') loadHistory();
     if (btn.dataset.tab === 'patients') loadPatients();
     if (btn.dataset.tab === 'settings') { loadSettingsIntoForm(); refreshSettingsPreview(); }
@@ -837,6 +838,160 @@ async function enterApp() {
   }
   await enterApp();
 })();
+
+
+// ---------- Dashboard ----------
+let dashRange = { kind: 'today' };
+let dashCerts = [];
+let dashPatientCount = 0;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const mdy = (d) => `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}/${d.getFullYear()}`;
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function parseMdy(t) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || '');
+  if (!m) return null;
+  const d = new Date(+m[3], +m[1] - 1, +m[2]);
+  return (d.getMonth() === +m[1] - 1 && d.getDate() === +m[2]) ? d : null;
+}
+function rangeBounds(r, now) {
+  const today = startOfDay(now);
+  if (r.kind === 'today') return { from: today, to: addDays(today, 1), label: 'Today' };
+  if (r.kind === 'week') { const f = addDays(today, -today.getDay()); return { from: f, to: addDays(f, 7), label: 'This week' }; }
+  if (r.kind === 'month') return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 1), label: 'This month' };
+  if (r.kind === 'year') return { from: new Date(now.getFullYear(), 0, 1), to: new Date(now.getFullYear() + 1, 0, 1), label: 'This year' };
+  return { from: r.from, to: addDays(r.to, 1), label: 'Custom' };
+}
+const inRange = (c, b) => { const t = new Date(c.createdAt); return t >= b.from && t < b.to; };
+const isValid = (c) => c.status !== 'cancelled';
+
+function barRows(entries, color) {
+  if (!entries.length) return '<div class="dash-empty">No data for this period.</div>';
+  const max = Math.max(...entries.map(e => e[1]), 1);
+  return entries.map(([n, v]) => `<div class="bar-row"><span class="nm" title="${escapeHtml(n)}">${escapeHtml(n)}</span><div class="tr"><div class="f" style="width:${Math.round(v / max * 100)}%;background:${color}"></div></div><span class="v">${v}</span></div>`).join('');
+}
+function countBy(list, keyFn) {
+  const m = new Map();
+  list.forEach(c => { const k = keyFn(c); m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+function deltaHtml(cur, prev, what) {
+  if (!prev && !cur) return `<div class="d flat">no certificates yet</div>`;
+  if (!prev) return `<div class="d flat">${what}: none</div>`;
+  const diff = cur - prev;
+  if (diff === 0) return `<div class="d flat">same as ${what}</div>`;
+  return `<div class="d ${diff < 0 ? 'down' : ''}">${diff > 0 ? '&#9650;' : '&#9660;'} ${Math.abs(diff)} vs ${what}</div>`;
+}
+
+async function loadDashboard() {
+  await guarded(async () => {
+    const [certs, patients] = await Promise.all([window.api.listCertificatesAll(), window.api.listPatients()]);
+    dashCerts = certs; dashPatientCount = patients.length;
+    try { logCache = await window.api.listCertificateLog(); } catch (e) { logCache = []; }
+    renderDashboard();
+  });
+}
+
+function renderDashboard() {
+  const now = new Date(), today = startOfDay(now);
+  const all = dashCerts, valid = all.filter(isValid);
+  const countIn = (from, to, list) => list.filter(c => { const t = new Date(c.createdAt); return t >= from && t < to; }).length;
+
+  // KPIs: today / this week / this month (valid certificates only)
+  const wkStart = addDays(today, -today.getDay());
+  const moStart = new Date(now.getFullYear(), now.getMonth(), 1), prevMoStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const tCount = countIn(today, addDays(today, 1), valid), yCount = countIn(addDays(today, -1), today, valid);
+  const wCount = countIn(wkStart, addDays(wkStart, 7), valid), pwCount = countIn(addDays(wkStart, -7), wkStart, valid);
+  const mCount = countIn(moStart, new Date(now.getFullYear(), now.getMonth() + 1, 1), valid), pmCount = countIn(prevMoStart, moStart, valid);
+
+  const b = rangeBounds(dashRange, now);
+  const sel = all.filter(c => inRange(c, b)), selValid = sel.filter(isValid), selCancelled = sel.length - selValid.length;
+  const pct = sel.length ? (selCancelled / sel.length * 100).toFixed(1) : '0.0';
+  document.getElementById('dash-range-label').textContent = `Showing: ${b.label} (${mdy(b.from)} to ${mdy(addDays(b.to, -1))}) — ${sel.length} certificate(s)`;
+
+  document.getElementById('dash-kpis').innerHTML = `
+    <div class="kpi"><div class="l">Issued today</div><div class="n">${tCount}</div>${deltaHtml(tCount, yCount, 'yesterday')}</div>
+    <div class="kpi"><div class="l">This week</div><div class="n">${wCount}</div>${deltaHtml(wCount, pwCount, 'last week')}</div>
+    <div class="kpi"><div class="l">This month</div><div class="n">${mCount}</div>${deltaHtml(mCount, pmCount, 'last month')}</div>
+    <div class="kpi"><div class="l">Valid / Cancelled (selected period)</div><div class="n">${selValid.length} <span class="bad-n">/ ${selCancelled}</span></div><div class="d flat">${pct}% cancelled</div></div>
+    <div class="kpi"><div class="l">Patients on file</div><div class="n">${dashPatientCount.toLocaleString()}</div><div class="d flat">address book</div></div>`;
+
+  // trend: last 30 days (valid)
+  const days = [], vals = [];
+  for (let i = 29; i >= 0; i--) { const d = addDays(today, -i); days.push(d); vals.push(countIn(d, addDays(d, 1), valid)); }
+  const mx = Math.max(4, Math.ceil(Math.max(...vals) / 4) * 4);
+  let s = '';
+  for (let i = 0; i <= 4; i++) { const y = 10 + i * 40; s += `<line x1="30" x2="555" y1="${y}" y2="${y}" stroke="#edf0f3"/><text x="0" y="${y + 4}" font-size="10" fill="#7b8794">${Math.round(mx - i * mx / 4)}</text>`; }
+  const pts = vals.map((v, i) => [30 + i * (525 / 29), 170 - v / mx * 160]);
+  s += `<path d="M${pts[0][0]} 170 ${pts.map(p => 'L' + p[0] + ' ' + p[1]).join(' ')} L${pts[29][0]} 170Z" fill="#2f7fc4" opacity=".15"/><path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ')}" fill="none" stroke="#2f7fc4" stroke-width="2.5"/>`;
+  s += [0, 15, 29].map(i => `<text x="${pts[i][0] - (i === 29 ? 30 : 0)}" y="186" font-size="10" fill="#7b8794">${pad2(days[i].getMonth() + 1)}/${pad2(days[i].getDate())}</text>`).join('');
+  document.getElementById('dash-trend').innerHTML = `<svg width="100%" viewBox="0 0 560 192">${s}</svg>`;
+
+  // physician, barangay, age (valid certificates in the selected period)
+  document.getElementById('dash-phys').innerHTML = barRows(countBy(selValid, c => c.physicianName || '(none)').slice(0, 8), '#2f7fc4');
+  document.getElementById('dash-brgy').innerHTML = barRows(countBy(selValid, c => c.addressMode === 'other' ? 'Other address' : (String(c.barangay || '').trim() || '(blank)')).slice(0, 6), '#1f9d6a');
+  const groups = [['0-17', 0, 17], ['18-29', 18, 29], ['30-44', 30, 44], ['45-59', 45, 59], ['60+', 60, 200]];
+  document.getElementById('dash-age').innerHTML = barRows(groups.map(([n, lo, hi]) => [n, selValid.filter(c => { const a = parseInt(c.age, 10); return a >= lo && a <= hi; }).length]), '#14314f');
+
+  // per month of this year
+  const yr = now.getFullYear(), mv = [];
+  for (let m = 0; m < 12; m++) mv.push(countIn(new Date(yr, m, 1), new Date(yr, m + 1, 1), valid));
+  const mm = Math.max(...mv, 1);
+  document.getElementById('dash-year').textContent = yr;
+  document.getElementById('dash-months').innerHTML = `<svg width="100%" viewBox="0 0 300 84">${mv.map((v, i) => `<rect x="${i * 25 + 4}" y="${62 - v / mm * 56}" width="17" height="${Math.max(v / mm * 56, 1)}" rx="2" fill="${i === now.getMonth() ? '#1f9d6a' : '#9fb3c8'}"><title>${MONTH_ABBR[i]}: ${v}</title></rect><text x="${i * 25 + 12.5}" y="78" font-size="8" text-anchor="middle" fill="#7b8794">${MONTH_ABBR[i][0]}</text>`).join('')}</svg>`;
+
+  // latest cancellations
+  const byId = Object.fromEntries(all.map(c => [c.id, c]));
+  const canc = logCache.filter(r => r.action === 'cancelled').slice(0, 5);
+  document.getElementById('dash-cancels').innerHTML = canc.length
+    ? `<table class="mini-table"><tr><th>When</th><th>Patient</th><th>Reason</th></tr>${canc.map(r => `<tr><td>${escapeHtml(fmtWhen(r.at))}</td><td>${escapeHtml((byId[r.certificateId] || {}).name || '')}</td><td>${escapeHtml(r.reason)}<br><span style="color:#7b8794">${escapeHtml(r.by)}</span></td></tr>`).join('')}</table>`
+    : '<div class="dash-empty">No cancellations recorded yet.</div>';
+
+  // needs attention
+  const todays = valid.filter(c => { const t = new Date(c.createdAt); return t >= today && t < addDays(today, 1); });
+  const dupNames = countBy(todays, c => String(c.name || '').trim().toLowerCase()).filter(e => e[1] > 1 && e[0]);
+  const cancelThisMonth = all.filter(c => !isValid(c) && inRange(c, { from: moStart, to: new Date(now.getFullYear(), now.getMonth() + 1, 1) })).length;
+  document.getElementById('dash-attn').innerHTML =
+    (dupNames.length ? `<div class="attn"><span class="pill">${dupNames.length}</span>possible duplicate(s) today (same name): ${escapeHtml(dupNames.map(e => e[0]).join(', '))}</div>` : `<div class="attn"><span class="pill ok">0</span>no duplicate names today</div>`) +
+    `<div class="attn"><span class="pill ${cancelThisMonth ? 'red' : 'ok'}">${cancelThisMonth}</span>cancelled certificate(s) this month</div>`;
+}
+const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+document.querySelectorAll('.dash-bar .chip[data-range]').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.dash-bar .chip').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  dashRange = { kind: btn.dataset.range };
+  renderDashboard();
+}));
+document.getElementById('dash-apply').addEventListener('click', async () => {
+  const f = parseMdy(document.getElementById('dash-from').value), t = parseMdy(document.getElementById('dash-to').value);
+  if (!f || !t || f > t) { await showToast('Enter a valid From and To date as MM/DD/YYYY (From must not be after To).'); return; }
+  document.querySelectorAll('.dash-bar .chip').forEach(b => b.classList.remove('on'));
+  dashRange = { kind: 'custom', from: f, to: t };
+  renderDashboard();
+});
+document.getElementById('dash-csv').addEventListener('click', () => {
+  const b = rangeBounds(dashRange, new Date());
+  const rows = dashCerts.filter(c => inRange(c, b));
+  const head = ['Certificate No.', 'Patient', 'Age', 'Barangay', 'Date Examined', 'Date Issued', 'Physician', 'Status', 'Saved on'];
+  const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [head.map(q).join(',')].concat(rows.map(c => [
+    c.controlNumber, c.name, c.age, c.addressMode === 'other' ? 'Other address' : c.barangay, c.dateExamined,
+    [c.dateIssuedMonth, c.dateIssuedDay, c.dateIssuedYear].filter(Boolean).join(' '), c.physicianName,
+    c.status === 'cancelled' ? 'Cancelled' : 'Valid', fmtWhen(c.createdAt)].map(q).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `medcert-${mdy(b.from).replace(/\//g, '-')}_to_${mdy(addDays(b.to, -1)).replace(/\//g, '-')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+document.getElementById('dash-print').addEventListener('click', () => {
+  document.body.classList.add('print-dashboard');
+  window.print();
+  setTimeout(() => document.body.classList.remove('print-dashboard'), 500);
+});
 
 // ---------- Version ----------
 document.querySelectorAll('.app-version').forEach(el => { el.textContent = window.MEDCERT_VERSION || ''; });

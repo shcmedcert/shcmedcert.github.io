@@ -160,6 +160,16 @@
   async function listCertificates() {
     return unwrap(await sb.from('certificates').select('*').order('created_at', { ascending: false }).limit(1000)).map(certOut);
   }
+  // All certificates for the Dashboard (the server returns at most 1000 rows per request, so page through).
+  async function listCertificatesAll() {
+    const out = [];
+    for (let from = 0; from < 50000; from += 1000) {
+      const rows = unwrap(await sb.from('certificates').select('*').order('created_at', { ascending: false }).range(from, from + 999));
+      out.push(...rows.map(certOut));
+      if (rows.length < 1000) break;
+    }
+    return out;
+  }
   async function getCertificate(id) {
     return certOut(unwrap(await sb.from('certificates').select('*').eq('id', id).single()));
   }
@@ -270,7 +280,7 @@
     getSettings, saveSettings, pickLogo,
     listPhysicians, upsertPhysician, deletePhysician,
     listPatients, searchPatients, upsertPatient, deletePatient,
-    listCertificates, addCertificate, updateCertificate, setCertificateStatus, listCertificateLog,
+    listCertificates, listCertificatesAll, addCertificate, updateCertificate, setCertificateStatus, listCertificateLog,
     exportPdf, previewExportPdf, verifyLookup, previewHtml,
     verifyUrl
   };

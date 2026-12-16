@@ -1,6 +1,11 @@
 // Version of the Medcert System. Every update gets a new number here (newest first).
-window.MEDCERT_VERSION = '2.3.0';
+window.MEDCERT_VERSION = '2.4.0';
 window.MEDCERT_CHANGELOG = [
+  { v: '2.4.0', date: '12/16/2026', notes: [
+    'New Dashboard tab: numbers for today / week / month, valid vs cancelled, 30-day chart, per physician, barangay and age',
+    'Date range filter (today, week, month, year or custom MM/DD/YYYY)',
+    'Latest cancellations and needs-attention list (duplicate names)',
+    'Download as Excel/CSV and print a summary'] },
   { v: '2.3.0', date: '12/16/2026', notes: [
     'Date Examined: type the digits, the slashes are added automatically (MM/DD/YYYY)',
     'New "Save" button (save without printing) next to "Save & Print"',
