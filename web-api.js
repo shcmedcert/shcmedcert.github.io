@@ -183,6 +183,12 @@
     await upsertPatient(patientFromCert(c));
     return certOut(row);
   }
+  // Mark a saved certificate as released (= printed / handed out). Only touches the "released" flag.
+  async function markCertificateReleased(id) {
+    const cur = unwrap(await sb.from('certificates').select('data').eq('id', id).single());
+    if (cur.data && cur.data.released === true) return;
+    unwrap(await sb.from('certificates').update({ data: { ...(cur.data || {}), released: true } }).eq('id', id));
+  }
   async function setCertificateStatus(id, status, reason) {
     const row = certOut(unwrap(await sb.from('certificates').update({ status }).eq('id', id).select().single()));
     // who / when / why is stamped by the database (certificate_log)
@@ -280,7 +286,7 @@
     getSettings, saveSettings, pickLogo,
     listPhysicians, upsertPhysician, deletePhysician,
     listPatients, searchPatients, upsertPatient, deletePatient,
-    listCertificates, listCertificatesAll, addCertificate, updateCertificate, setCertificateStatus, listCertificateLog,
+    listCertificates, listCertificatesAll, addCertificate, updateCertificate, setCertificateStatus, markCertificateReleased, listCertificateLog,
     exportPdf, previewExportPdf, verifyLookup, previewHtml,
     verifyUrl
   };

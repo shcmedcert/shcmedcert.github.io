@@ -327,3 +327,4 @@ h1 { font-size: 22px; margin-bottom: 20px; }
   body.print-dashboard .tab { display: none !important; } body.print-dashboard #tab-dashboard { display: block !important; }
   body.print-dashboard .app { display: block; height: auto; } body.print-dashboard .content { padding: 0; overflow: visible; }
 }
+.badge.warn { background: #fff6d6; color: #8a6d00; }

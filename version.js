@@ -1,6 +1,9 @@
 // Version of the Medcert System. Every update gets a new number here (newest first).
-window.MEDCERT_VERSION = '2.4.0';
+window.MEDCERT_VERSION = '2.5.0';
 window.MEDCERT_CHANGELOG = [
+  { v: '2.5.0', date: '12/16/2026', notes: [
+    'Status "Not released": a certificate saved with the Save button (not printed) shows Not released; after Save & Print it becomes Valid (released)',
+    'Dashboard counts only released certificates, and lists the not-released ones under Needs attention'] },
   { v: '2.4.0', date: '12/16/2026', notes: [
     'New Dashboard tab: numbers for today / week / month, valid vs cancelled, 30-day chart, per physician, barangay and age',
     'Date range filter (today, week, month, year or custom MM/DD/YYYY)',

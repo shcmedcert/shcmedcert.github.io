@@ -225,9 +225,11 @@ document.getElementById('cert-form').addEventListener('change', refreshCertPrevi
 
 // ---------- Edit-certificate state ----------
 let editingCertId = null;
+let editingReleased = true;   // released = printed / handed out
 
 function enterEditMode(cert) {
   editingCertId = cert.id;
+  editingReleased = cert.released !== false;
   setVal('f-name', cert.name);
   setVal('f-age', cert.age);
   document.getElementById('f-addr-mode').value = cert.addressMode || 'samal';
@@ -256,6 +258,7 @@ function enterEditMode(cert) {
 
 function exitEditMode() {
   editingCertId = null;
+  editingReleased = true;
   document.getElementById('editing-banner').style.display = 'none';
   document.getElementById('btn-save-cert').textContent = 'Save & Print';
   document.getElementById('btn-save-only').textContent = 'Save';
@@ -274,16 +277,18 @@ async function saveCertificate(andPrint) {
   btns.forEach(b => b.disabled = true);
   try {
     const wasEditing = !!editingCertId;
+    // Save & Print releases the certificate; Save only keeps it "Not released" (an already released one stays released)
+    cert.released = andPrint ? true : (wasEditing ? editingReleased : false);
     const saved = wasEditing
       ? await window.api.updateCertificate(editingCertId, cert)
       : await window.api.addCertificate(cert);
     if (andPrint) await window.api.exportPdf(saved.id);   // opens the print window
     await showToast(
-      (wasEditing ? 'Certificate updated.' : 'Certificate saved.') +
+      (wasEditing ? 'Certificate updated.' : 'Certificate saved.') + (cert.released ? '' : ' (status: Not released)') +
       '\n\nCertificate No. ' + (saved.controlNumber || '') +
       (andPrint
         ? '\n\nIn the print window, choose your printer — or "Save as PDF" to keep a PDF file. (If it did not open, allow pop-ups/printing for this site and use Issued Certificates > Save & Print.)'
-        : '\n\nNot printed. You can print it any time from Issued Certificates > Save & Print.')
+        : (cert.released ? '' : '\n\nNot printed, so its status is "Not released". Print it from Issued Certificates > Save & Print and it becomes Valid (released).'))
     );
     exitEditMode();
   } catch (err) {
@@ -337,6 +342,12 @@ function fmtWhen(iso) {
   return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${h}:${p(d.getMinutes())} ${ap}`;
 }
 
+function statusBadge(c) {
+  if (c.status === 'cancelled') return '<span class="badge bad">Cancelled</span>';
+  if (c.released === false) return '<span class="badge warn">Not released</span>';
+  return '<span class="badge good">Valid</span>';
+}
+
 function renderHistory(list) {
   const body = document.getElementById('history-body');
   body.innerHTML = list.map(c => {
@@ -348,7 +359,7 @@ function renderHistory(list) {
       <td>${escapeHtml(c.age)}</td>
       <td>${escapeHtml(c.dateExamined)}</td>
       <td>${escapeHtml([c.dateIssuedDay, c.dateIssuedMonth, c.dateIssuedYear].filter(Boolean).join(' '))}</td>
-      <td>${cancelled ? '<span class="badge bad">Cancelled</span>' : '<span class="badge good">Valid</span>'}</td>
+      <td>${statusBadge(c)}</td>
       <td>
         <button class="btn secondary" data-action="edit" data-id="${c.id}">Edit</button>
         <button class="btn secondary" data-action="reprint" data-id="${c.id}">Save &amp; Print</button>
@@ -372,7 +383,7 @@ function renderCancellations() {
       <td>${escapeHtml(c.name)}</td>
       <td>${escapeHtml(c.dateExamined)}</td>
       <td>${escapeHtml([c.dateIssuedDay, c.dateIssuedMonth, c.dateIssuedYear].filter(Boolean).join(' '))}</td>
-      <td>${cancelled ? '<span class="badge bad">Cancelled</span>' : '<span class="badge good">Valid</span>'}</td>
+      <td>${statusBadge(c)}</td>
       <td><button class="btn ghost" data-action="${cancelled ? 'reinstate' : 'cancel'}" data-id="${c.id}">${cancelled ? 'Reinstate' : 'Cancel certificate'}</button></td>
       <td class="last-change">${lastChangeHtml(c.id)}</td>
     </tr>`;
@@ -423,7 +434,14 @@ document.getElementById('history-body').addEventListener('click', async (e) => {
     const cert = historyCache.find(c => c.id === id);
     if (cert) enterEditMode(cert);
   } else if (btn.dataset.action === 'reprint') {
-    await guarded(() => window.api.exportPdf(id));
+    await guarded(async () => {
+      await window.api.exportPdf(id);               // opens the print window
+      const c = historyCache.find(x => x.id === id);
+      if (c && c.status !== 'cancelled' && c.released === false) {
+        await window.api.markCertificateReleased(id);  // printed -> Valid (released)
+        await loadHistory();
+      }
+    });
   }
 });
 
@@ -895,7 +913,8 @@ async function loadDashboard() {
 
 function renderDashboard() {
   const now = new Date(), today = startOfDay(now);
-  const all = dashCerts, valid = all.filter(isValid);
+  const pending = dashCerts.filter(c => isValid(c) && c.released === false);       // saved, not printed yet
+  const all = dashCerts.filter(c => !(isValid(c) && c.released === false)), valid = all.filter(isValid);
   const countIn = (from, to, list) => list.filter(c => { const t = new Date(c.createdAt); return t >= from && t < to; }).length;
 
   // KPIs: today / this week / this month (valid certificates only)
@@ -954,6 +973,7 @@ function renderDashboard() {
   const cancelThisMonth = all.filter(c => !isValid(c) && inRange(c, { from: moStart, to: new Date(now.getFullYear(), now.getMonth() + 1, 1) })).length;
   document.getElementById('dash-attn').innerHTML =
     (dupNames.length ? `<div class="attn"><span class="pill">${dupNames.length}</span>possible duplicate(s) today (same name): ${escapeHtml(dupNames.map(e => e[0]).join(', '))}</div>` : `<div class="attn"><span class="pill ok">0</span>no duplicate names today</div>`) +
+    `<div class="attn"><span class="pill ${pending.length ? '' : 'ok'}">${pending.length}</span>saved but not released (not printed yet)${pending.length ? ': ' + escapeHtml(pending.slice(0, 3).map(c => c.name).join(', ') + (pending.length > 3 ? '...' : '')) : ''}</div>` +
     `<div class="attn"><span class="pill ${cancelThisMonth ? 'red' : 'ok'}">${cancelThisMonth}</span>cancelled certificate(s) this month</div>`;
 }
 const MONTH_ABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
