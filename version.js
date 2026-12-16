@@ -1,6 +1,9 @@
 // Version of the Medcert System. Every update gets a new number here (newest first).
-window.MEDCERT_VERSION = '2.5.0';
+window.MEDCERT_VERSION = '2.6.0';
 window.MEDCERT_CHANGELOG = [
+  { v: '2.6.0', date: '12/16/2026', notes: [
+    'Users now log in with a Username and Password (no e-mail needed) and have a Full name',
+    'Issued Certificates has a new "Who released" column (name and date/time)'] },
   { v: '2.5.0', date: '12/16/2026', notes: [
     'Status "Not released": a certificate saved with the Save button (not printed) shows Not released; after Save & Print it becomes Valid (released)',
     'Dashboard counts only released certificates, and lists the not-released ones under Needs attention'] },

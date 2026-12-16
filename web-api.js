@@ -34,7 +34,10 @@
       const { data } = await sb.auth.getSession();
       return data.session;
     },
-    async signIn(email, password) {
+    // The login box asks for a USERNAME; it is stored as <username>@medcert.local (an e-mail address still works too)
+    async signIn(username, password) {
+      const u = String(username || '').trim().toLowerCase();
+      const email = u.includes('@') ? u : u + '@medcert.local';
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
     },
@@ -43,6 +46,12 @@
       if (!sb) return false;
       const { data, error } = await sb.rpc('is_admin');
       return !error && data === true;
+    },
+    async profile() {
+      if (!sb) return { fullName: '', role: '' };
+      const { data, error } = await sb.rpc('my_profile');
+      const r = !error && Array.isArray(data) ? data[0] : null;
+      return { fullName: (r && r.full_name) || '', role: (r && r.role) || '' };
     },
     async changeOwnPassword(password) {
       const { error } = await sb.auth.updateUser({ password });
@@ -64,9 +73,10 @@
   }
   const users = {
     list: async () => (await callUsers({ action: 'list' })).users,
-    add: (email, password) => callUsers({ action: 'add', email, password }),
-    reset: (email, password) => callUsers({ action: 'reset', email, password }),
-    remove: (email) => callUsers({ action: 'remove', email })
+    add: (username, fullName, password) => callUsers({ action: 'add', username, fullName, password }),
+    reset: (username, password) => callUsers({ action: 'reset', username, password }),
+    setName: (username, fullName) => callUsers({ action: 'setname', username, fullName }),
+    remove: (username) => callUsers({ action: 'remove', username })
   };
 
   // ---------- Settings ----------
@@ -184,10 +194,10 @@
     return certOut(row);
   }
   // Mark a saved certificate as released (= printed / handed out). Only touches the "released" flag.
-  async function markCertificateReleased(id) {
+  async function markCertificateReleased(id, by) {
     const cur = unwrap(await sb.from('certificates').select('data').eq('id', id).single());
     if (cur.data && cur.data.released === true) return;
-    unwrap(await sb.from('certificates').update({ data: { ...(cur.data || {}), released: true } }).eq('id', id));
+    unwrap(await sb.from('certificates').update({ data: { ...(cur.data || {}), released: true, releasedBy: by || '', releasedAt: new Date().toISOString() } }).eq('id', id));
   }
   async function setCertificateStatus(id, status, reason) {
     const row = certOut(unwrap(await sb.from('certificates').update({ status }).eq('id', id).select().single()));

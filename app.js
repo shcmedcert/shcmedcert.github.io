@@ -41,19 +41,20 @@ function showConfirm(message) {
 }
 
 // Asks for a reason (required). Resolves to the text, or null if the person pressed Cancel.
-function askReason(message) {
+function askReason(message, placeholder, initial) {
   return new Promise((resolve) => {
     modalMessage.textContent = message;
     modalActions.innerHTML = '';
     const box = document.createElement('textarea');
     box.className = 'reason-input';
-    box.placeholder = 'Reason (required)';
+    box.placeholder = placeholder || 'Reason (required)';
+    box.value = initial || '';
     modalMessage.appendChild(box);
     const back = document.createElement('button');
     back.className = 'btn ghost'; back.textContent = 'Back';
     back.onclick = () => { modalOverlay.style.display = 'none'; resolve(null); };
     const ok = document.createElement('button');
-    ok.className = 'btn primary'; ok.textContent = 'Confirm'; ok.disabled = true;
+    ok.className = 'btn primary'; ok.textContent = 'Confirm'; ok.disabled = !box.value.trim();
     box.addEventListener('input', () => { ok.disabled = !box.value.trim(); });
     ok.onclick = () => { modalOverlay.style.display = 'none'; resolve(box.value.trim()); };
     modalActions.appendChild(back); modalActions.appendChild(ok);
@@ -225,11 +226,13 @@ document.getElementById('cert-form').addEventListener('change', refreshCertPrevi
 
 // ---------- Edit-certificate state ----------
 let editingCertId = null;
-let editingReleased = true;   // released = printed / handed out
+let editingReleased = true;
+let editingReleasedMeta = {};   // released = printed / handed out
 
 function enterEditMode(cert) {
   editingCertId = cert.id;
   editingReleased = cert.released !== false;
+  editingReleasedMeta = { releasedBy: cert.releasedBy || '', releasedAt: cert.releasedAt || '' };
   setVal('f-name', cert.name);
   setVal('f-age', cert.age);
   document.getElementById('f-addr-mode').value = cert.addressMode || 'samal';
@@ -259,6 +262,7 @@ function enterEditMode(cert) {
 function exitEditMode() {
   editingCertId = null;
   editingReleased = true;
+  editingReleasedMeta = {};
   document.getElementById('editing-banner').style.display = 'none';
   document.getElementById('btn-save-cert').textContent = 'Save & Print';
   document.getElementById('btn-save-only').textContent = 'Save';
@@ -279,6 +283,11 @@ async function saveCertificate(andPrint) {
     const wasEditing = !!editingCertId;
     // Save & Print releases the certificate; Save only keeps it "Not released" (an already released one stays released)
     cert.released = andPrint ? true : (wasEditing ? editingReleased : false);
+    if (cert.released) {   // remember who released it (the first release stays on record)
+      const keep = wasEditing && editingReleased && editingReleasedMeta.releasedBy;
+      cert.releasedBy = keep ? editingReleasedMeta.releasedBy : myName;
+      cert.releasedAt = keep ? editingReleasedMeta.releasedAt : new Date().toISOString();
+    }
     const saved = wasEditing
       ? await window.api.updateCertificate(editingCertId, cert)
       : await window.api.addCertificate(cert);
@@ -348,6 +357,12 @@ function statusBadge(c) {
   return '<span class="badge good">Valid</span>';
 }
 
+function releasedByHtml(c) {
+  if (c.status !== 'cancelled' && c.released === false) return '<span style="color:#9aa7b5">not released</span>';
+  if (!c.releasedBy) return '<span style="color:#9aa7b5">\u2014</span>';
+  return escapeHtml(c.releasedBy) + (c.releasedAt ? '<br>' + escapeHtml(fmtWhen(c.releasedAt)) : '');
+}
+
 function renderHistory(list) {
   const body = document.getElementById('history-body');
   body.innerHTML = list.map(c => {
@@ -360,12 +375,13 @@ function renderHistory(list) {
       <td>${escapeHtml(c.dateExamined)}</td>
       <td>${escapeHtml([c.dateIssuedDay, c.dateIssuedMonth, c.dateIssuedYear].filter(Boolean).join(' '))}</td>
       <td>${statusBadge(c)}</td>
+      <td class="last-change">${releasedByHtml(c)}</td>
       <td>
         <button class="btn secondary" data-action="edit" data-id="${c.id}">Edit</button>
         <button class="btn secondary" data-action="reprint" data-id="${c.id}">Save &amp; Print</button>
       </td>
     </tr>`;
-  }).join('') || '<tr><td colspan="7">No certificates yet.</td></tr>';
+  }).join('') || '<tr><td colspan="8">No certificates yet.</td></tr>';
 }
 
 // ---------- Cancellations ----------
@@ -397,7 +413,7 @@ function renderCancellations() {
       <td>${escapeHtml(c.controlNumber || '')}</td>
       <td>${escapeHtml(c.name || '')}</td>
       <td>${r.action === 'cancelled' ? '<span class="badge bad">Cancelled</span>' : '<span class="badge good">Reinstated</span>'}</td>
-      <td>${escapeHtml(r.by)}</td>
+      <td>${escapeHtml(usernameOf(r.by))}</td>
       <td>${escapeHtml(r.reason)}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="6">No cancellations or reinstatements yet.</td></tr>';
@@ -405,7 +421,7 @@ function renderCancellations() {
 function lastChangeHtml(certId) {
   const r = logCache.find(x => x.certificateId === certId);   // newest first
   if (!r) return '<span style="color:#9aa7b5">—</span>';
-  return `${r.action === 'cancelled' ? 'Cancelled' : 'Reinstated'} by ${escapeHtml(r.by)}<br>${escapeHtml(fmtWhen(r.at))}<br><em>${escapeHtml(r.reason)}</em>`;
+  return `${r.action === 'cancelled' ? 'Cancelled' : 'Reinstated'} by ${escapeHtml(usernameOf(r.by))}<br>${escapeHtml(fmtWhen(r.at))}<br><em>${escapeHtml(r.reason)}</em>`;
 }
 
 document.getElementById('cancel-search').addEventListener('input', renderCancellations);
@@ -438,7 +454,7 @@ document.getElementById('history-body').addEventListener('click', async (e) => {
       await window.api.exportPdf(id);               // opens the print window
       const c = historyCache.find(x => x.id === id);
       if (c && c.status !== 'cancelled' && c.released === false) {
-        await window.api.markCertificateReleased(id);  // printed -> Valid (released)
+        await window.api.markCertificateReleased(id, myName);  // printed -> Valid (released)
         await loadHistory();
       }
     });
@@ -735,17 +751,22 @@ document.getElementById('verify-query').addEventListener('keydown', (e) => {
 
 // ---------- Users (admin only) ----------
 let myEmail = '';
+let myName = '';   // full name shown as "Who released"
+const usernameOf = (email) => String(email || '').replace(/@medcert\.local$/i, '');
 async function loadUsers() {
   await guarded(async () => {
     const list = await window.api.users.list();
     document.getElementById('users-body').innerHTML = list.map(u => `
       <tr>
-        <td>${escapeHtml(u.email)}</td>
+        <td>${escapeHtml(u.full_name || '')}</td>
+        <td>${escapeHtml(usernameOf(u.email))}</td>
         <td>${u.role === 'admin' ? '<span class="badge good">Admin</span>' : 'Staff'}</td>
-        <td>${u.role === 'admin' ? '' : `
+        <td>
+          <button class="btn secondary" data-action="rename" data-email="${escapeHtml(u.email)}" data-name="${escapeHtml(u.full_name || '')}">Edit name</button>
+          ${u.role === 'admin' ? '' : `
           <button class="btn secondary" data-action="reset" data-email="${escapeHtml(u.email)}">Reset password</button>
           <button class="btn ghost" data-action="remove" data-email="${escapeHtml(u.email)}">Remove</button>`}</td>
-      </tr>`).join('') || '<tr><td colspan="3">No users.</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="4">No users.</td></tr>';
   });
 }
 
@@ -753,12 +774,19 @@ document.getElementById('users-body').addEventListener('click', async (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
   const email = btn.dataset.email;
+  if (btn.dataset.action === 'rename') {
+    const name = await askReason('Full name for ' + usernameOf(email) + ':', 'Full name', btn.dataset.name);
+    if (!name) return;
+    await guarded(async () => { await window.api.users.setName(email, name); await showToast('Full name saved.'); });
+    loadUsers();
+    return;
+  }
   if (btn.dataset.action === 'reset') {
-    const pw = window.prompt('New temporary password for ' + email + ' (8+ characters):');
+    const pw = window.prompt('New temporary password for ' + usernameOf(email) + ' (8+ characters):');
     if (!pw) return;
-    await guarded(async () => { await window.api.users.reset(email, pw); await showToast('Password changed for ' + email + '.'); });
+    await guarded(async () => { await window.api.users.reset(email, pw); await showToast('Password changed for ' + usernameOf(email) + '.'); });
   } else if (btn.dataset.action === 'remove') {
-    if (await showConfirm('Remove ' + email + '? They will no longer be able to log in. Certificates they made stay in the records.')) {
+    if (await showConfirm('Remove ' + usernameOf(email) + '? They will no longer be able to log in. Certificates they made stay in the records.')) {
       await guarded(() => window.api.users.remove(email));
       loadUsers();
     }
@@ -777,10 +805,10 @@ document.getElementById('u-generate').addEventListener('click', () => {
 
 document.getElementById('user-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = val('u-email'), pw = document.getElementById('u-password').value;
+  const username = val('u-email').toLowerCase(), fullName = val('u-fullname'), pw = document.getElementById('u-password').value;
   await guarded(async () => {
-    await window.api.users.add(email, pw);
-    await showToast('User added.\n\nE-mail: ' + email + '\nTemporary password: ' + pw + '\n\nGive these to the person. They can change the password after logging in.');
+    await window.api.users.add(username, fullName, pw);
+    await showToast('User added.\n\nFull name: ' + fullName + '\nUsername: ' + username + '\nTemporary password: ' + pw + '\n\nGive these to the person. They can change the password after logging in.');
     document.getElementById('user-form').reset();
     loadUsers();
   });
@@ -842,8 +870,10 @@ async function enterApp() {
   const session = await window.api.auth.session();
   if (!session) { showLogin(); return; }
   loginOverlay.style.display = 'none';
-  document.getElementById('user-email').textContent = session.user.email || '';
   myEmail = session.user.email || '';
+  try { myName = (await window.api.auth.profile()).fullName || ''; } catch (e) { myName = ''; }
+  if (!myName) myName = usernameOf(myEmail);
+  document.getElementById('user-email').textContent = myName;
   window.api.auth.isAdmin().then(ok => { document.getElementById('nav-users').style.display = ok ? '' : 'none'; });
   await startApp();
 }
@@ -964,7 +994,7 @@ function renderDashboard() {
   const byId = Object.fromEntries(all.map(c => [c.id, c]));
   const canc = logCache.filter(r => r.action === 'cancelled').slice(0, 5);
   document.getElementById('dash-cancels').innerHTML = canc.length
-    ? `<table class="mini-table"><tr><th>When</th><th>Patient</th><th>Reason</th></tr>${canc.map(r => `<tr><td>${escapeHtml(fmtWhen(r.at))}</td><td>${escapeHtml((byId[r.certificateId] || {}).name || '')}</td><td>${escapeHtml(r.reason)}<br><span style="color:#7b8794">${escapeHtml(r.by)}</span></td></tr>`).join('')}</table>`
+    ? `<table class="mini-table"><tr><th>When</th><th>Patient</th><th>Reason</th></tr>${canc.map(r => `<tr><td>${escapeHtml(fmtWhen(r.at))}</td><td>${escapeHtml((byId[r.certificateId] || {}).name || '')}</td><td>${escapeHtml(r.reason)}<br><span style="color:#7b8794">${escapeHtml(usernameOf(r.by))}</span></td></tr>`).join('')}</table>`
     : '<div class="dash-empty">No cancellations recorded yet.</div>';
 
   // needs attention
